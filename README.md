@@ -2,7 +2,7 @@
 
 Browser-based HashLife simulator for Conway's Game of Life with drag-and-drop logic gates.
 
-**Live demo:** https://hbirchwright.github.io/CGOL/
+**Live demo:** https://hbirchwright.github.io/CGOL/index.html
 
 ## Features
 - HashLife engine (memoized quadtree) for fast simulation of large, repetitive patterns
