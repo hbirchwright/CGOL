@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HashLife Logic Lab</title>
 <style>
-:root{--bg:#fbfbf9;--fg:#1a1a1a;--pn:#efefea;--bd:#d3d3cb;--cell:#161616;--in:#1d9e55;--gt:#2d6fd6;--out:#d9822b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#fbfbf9;--fg:#1a1a1a;--pn:#efefea;--bd:#d3d3cb;--cell:#161616;--in:#1d9e55;--gt:#2d6fd6;--out:#d9822b;box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15161a;--fg:#e8e8e4;--pn:#202229;--bd:#363944;--cell:#e8e8e4;--in:#3ecf86;--gt:#6a9cf5;--out:#f0a050}}
 :root[data-theme="dark"]{--bg:#15161a;--fg:#e8e8e4;--pn:#202229;--bd:#363944;--cell:#e8e8e4;--in:#3ecf86;--gt:#6a9cf5;--out:#f0a050}
 html,body{height:100%;margin:0}
@@ -19,17 +19,32 @@ button.on{background:var(--gt);color:#fff;border-color:var(--gt)}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 #hint{position:absolute;left:10px;bottom:8px;font-size:12px;opacity:.65;pointer-events:none}
 #st{margin-left:auto;font-variant-numeric:tabular-nums;opacity:.8}
+html{height:100dvh;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
+.bar{gap:6px;padding:6px 8px}
+.bar label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+label.edc{flex:1 1 150px}
+#bits{flex:1;min-width:0;width:100%;font:16px/1.2 ui-monospace,monospace;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px 8px}
+#sp{width:90px}
+body.run .edc,body.run #pal,body.run #hint{display:none!important}
+body:not(.run) .runc{display:none!important}
+#pal{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.chip{touch-action:pan-x;-webkit-touch-callout:none}
+#st{position:absolute;top:6px;left:8px;margin:0;padding:2px 6px;border-radius:4px;background:var(--pn);font-size:12px;pointer-events:none;max-width:calc(100% - 16px);z-index:1}
+#hint{right:10px}
+@media(pointer:coarse){button,select{min-height:40px;padding:6px 12px}.chip{padding:8px 10px;min-height:40px;box-sizing:border-box}#pal{padding:8px}#hint{font-size:11px;right:8px}}
 </style></head><body>
 <div class="bar">
- <button id="run">▶ Build &amp; run</button><button id="play">Pause</button><button id="stp">Step 30</button>
- <label>speed <input id="sp" type="range" min="0" max="8" value="3"> <span id="spv">8</span> gen/frame</label>
- <button id="rot">Rotate</button><button id="del">Delete</button><button id="clr">Clear</button>
- <label>input bits <input id="bits" size="10" placeholder="select an Input" disabled></label>
- <button id="add">Add RLE…</button><input id="file" type="file" accept=".rle,.txt" multiple hidden>
- <span id="st"></span>
+ <button id="run">▶ Build &amp; run</button>
+ <button id="play" class="runc">Pause</button><button id="stp" class="runc">Step 30</button>
+ <label class="runc">speed <input id="sp" type="range" min="0" max="8" value="3"> <span id="spv">8</span> gen/frame</label>
+ <button id="rot" class="edc">Rotate</button><button id="tog" class="edc">On/Off</button><button id="del" class="edc">Delete</button><button id="clr" class="edc">Clear</button>
+ <button id="add" class="edc">Add RLE…</button><input id="file" type="file" accept=".rle,.txt,text/plain" multiple hidden>
+ <label class="edc">input bits <input id="bits" inputmode="numeric" autocomplete="off" placeholder="select an Input" disabled></label>
 </div>
 <div id="pal"></div>
-<div id="wrap"><canvas id="cv"></canvas><div id="hint">Parts snap to the 150-cell tile grid; green ports are inputs, orange ports are outputs, and they must meet between neighbours · R rotates · Del removes · double-click toggles a part · Input bits repeat once per 60-gen clock cycle</div></div>
+<div id="wrap"><canvas id="cv"></canvas><div id="st"></div><div id="hint">Parts snap to the 150-cell tile grid; green ports are inputs, orange ports are outputs, and they must meet between neighbours · R rotates · Del removes · double-click toggles a part · Input bits repeat once per 60-gen clock cycle</div></div>
 <script>
 const $=s=>document.querySelector(s);
 /* ---------- HashLife core ---------- */
@@ -105,7 +120,7 @@ const LIB={"and-en-e": "o57$47b2o$48bo$48bobo$49b2o$52b2o$52bobo$52bo8$o2$o$bo2$
 const cv=$('#cv'),ctx=cv.getContext('2d'),wrap=$('#wrap');
 let W=1,H=1,z=1.2,cam={x:300,y:75},run=0,play=0,spd=8,root,G=0,dirty=1,sel=null,drag=null,srcs=[],probes=[];
 const comps=[],inst=[],OC=new Map();
-function size(){const r=wrap.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);dirty=1}
+function size(){const r=wrap.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);dirty=1}
 new ResizeObserver(size).observe(wrap);
 const w2=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-W/2)/z+cam.x,y:(e.clientY-r.top-H/2)/z+cam.y}};
 function addComp(name,text){
@@ -130,10 +145,17 @@ function orient(c,k){ // rotate like sim.sml: cells about the block, ports by (2
 function pal(){
  const P=$('#pal');P.innerHTML='';
  comps.forEach((c,i)=>{
-  const d=document.createElement('div');d.className='chip';d.draggable=true;d.dataset.r=c.kind=='src'?'in':c.kind=='probe'?'out':'gt';
+  const d=document.createElement('div');d.className='chip';d.draggable=!matchMedia('(pointer:coarse)').matches;d.oncontextmenu=e=>e.preventDefault();d.dataset.r=c.kind=='src'?'in':c.kind=='probe'?'out':'gt';
   d.innerHTML='<b></b><small>'+c.w+'×'+c.h+'</small>';d.querySelector('b').textContent=c.name;
   d.ondragstart=e=>e.dataTransfer.setData('text/plain','c'+i);
-  d.onclick=()=>place(i,cam.x,cam.y);
+  let s=null,mv=0; // touch: tap places at centre, vertical drag places where released
+   d.onclick=()=>{if(mv){mv=0;return}place(i,cam.x,cam.y)};
+   d.onpointerdown=e=>{mv=0;if(e.pointerType=='touch')s={x:e.clientX,y:e.clientY}};
+   d.onpointermove=e=>{if(!s)return;
+    if(!s.g){const dy=Math.abs(e.clientY-s.y);if(dy>10&&dy>Math.abs(e.clientX-s.x)){s.g=d.cloneNode(true);s.g.style.cssText='position:fixed;z-index:9;pointer-events:none;opacity:.85;margin:0';document.body.appendChild(s.g);d.setPointerCapture(e.pointerId);mv=1}else return}
+    s.g.style.left=e.clientX-10+'px';s.g.style.top=e.clientY-10+'px'};
+   d.onpointerup=d.onpointercancel=e=>{if(s&&s.g){s.g.remove();const r=wrap.getBoundingClientRect();
+    if(e.type=='pointerup'&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){const p=w2(e);place(i,p.x,p.y)}}s=null};
   P.appendChild(d);
  });
 }
@@ -216,23 +238,44 @@ function loop(){
 }
 /* ---------- Interaction ---------- */
 const hit=p=>{for(let k=inst.length-1;k>=0;k--){const i=inst[k];if(p.x>=150*i.tx&&p.x<150*(i.tx+i.w)&&p.y>=150*i.ty&&p.y<150*(i.ty+i.h))return i}};
+const pts=new Map(),cz=v=>Math.min(40,Math.max(1e-4,v));let pinch=null,lastTap={t:0,x:0,y:0},lastTouch=0;
+const two=()=>{const[a,b]=[...pts.values()],r=cv.getBoundingClientRect();return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2-r.left-W/2,y:(a.y+b.y)/2-r.top-H/2}};
+cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{
- cv.setPointerCapture(e.pointerId);const p=w2(e),i=run?null:hit(p);
- if(i){sel=i;inst.push(inst.splice(inst.indexOf(i),1)[0]);drag={i,ox:Math.floor(p.x/150)-i.tx,oy:Math.floor(p.y/150)-i.ty}}
+ cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pts.size==2){const t=two();pinch={d:t.d,z,wx:t.x/z+cam.x,wy:t.y/z+cam.y};drag=null;return}
+ if(pts.size>2)return;
+ const p=w2(e),i=run?null:hit(p);
+ if(i){sel=i;inst.push(inst.splice(inst.indexOf(i),1)[0]);drag={i,ox:Math.floor(p.x/150)-i.tx,oy:Math.floor(p.y/150)-i.ty,sx:e.clientX,sy:e.clientY}}
  else{sel=null;drag={pan:1,sx:e.clientX,sy:e.clientY,cx:cam.x,cy:cam.y}}
  sync();dirty=1;
 };
 cv.onpointermove=e=>{
+ if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch){if(pts.size>=2){const t=two();z=cz(pinch.z*t.d/pinch.d);cam.x=pinch.wx-t.x/z;cam.y=pinch.wy-t.y/z;dirty=1}return}
  if(!drag)return;
+ if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>8)drag.mv=1;
  if(drag.pan){cam.x=drag.cx-(e.clientX-drag.sx)/z;cam.y=drag.cy-(e.clientY-drag.sy)/z}
  else{const p=w2(e);drag.i.tx=Math.floor(p.x/150)-drag.ox;drag.i.ty=Math.floor(p.y/150)-drag.oy}
  dirty=1;
 };
-cv.onpointerup=cv.onpointercancel=()=>drag=null;
-cv.ondblclick=e=>{if(run)return;const i=hit(w2(e));if(i){i.on=!i.on;dirty=1}};
+cv.onpointerup=cv.onpointercancel=e=>{
+ pts.delete(e.pointerId);
+ if(pinch){if(pts.size<2){pinch=null;const q=[...pts.values()][0];drag=q?{pan:1,sx:q.x,sy:q.y,cx:cam.x,cy:cam.y,mv:1}:null}return}
+ if(e.pointerType=='touch'){lastTouch=performance.now();
+  if(e.type=='pointerup'&&drag&&!drag.mv&&!run){ // double-tap toggles a part
+   const n=lastTouch;
+   if(n-lastTap.t<350&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<30){const i=hit(w2(e));if(i){i.on=!i.on;dirty=1}lastTap.t=0}
+   else lastTap={t:n,x:e.clientX,y:e.clientY};
+  }
+ }
+ drag=null;
+};
+cv.ondblclick=e=>{if(run||performance.now()-lastTouch<800)return;const i=hit(w2(e));if(i){i.on=!i.on;dirty=1}};
+$('#tog').onclick=()=>{if(sel&&!run){sel.on=!sel.on;dirty=1}};
 cv.onwheel=e=>{
  e.preventDefault();const p=w2(e),r=cv.getBoundingClientRect();
- z=Math.min(40,Math.max(1e-4,z*Math.exp(-e.deltaY*.0015)));
+ z=cz(z*Math.exp(-e.deltaY*.0015));
  cam.x=p.x-(e.clientX-r.left-W/2)/z;cam.y=p.y-(e.clientY-r.top-H/2)/z;dirty=1;
 };
 const rot=()=>{if(!sel||run)return;sel.k=(sel.k+1)&3;Object.assign(sel,orient(sel.c,sel.k));dirty=1};
@@ -244,7 +287,7 @@ $('#bits').oninput=e=>{if(sel&&sel.c.kind=='src'){sel.bits=e.target.value.replac
 $('#run').onclick=()=>{
  if(!run){build();run=1;play=1;$('#run').textContent='■ Back to editor';$('#run').classList.add('on')}
  else{run=0;play=0;$('#run').textContent='▶ Build & run';$('#run').classList.remove('on')}
- $('#play').textContent=play?'Pause':'Play';dirty=1;
+ $('#play').textContent=play?'Pause':'Play';document.body.classList.toggle('run',!!run);dirty=1;
 };
 $('#play').onclick=()=>{if(run){play=!play;$('#play').textContent=play?'Pause':'Play'}};
 $('#stp').onclick=()=>{if(run){play=0;$('#play').textContent='Play';advanceBy(30);dirty=1}};
@@ -267,5 +310,6 @@ for(const[n,t]of Object.entries(LIB))addComp(n,t);
 pal();
 const ci=n=>comps.findIndex(c=>c.name==n);
 place(ci('Input'),75,75);place(ci('not-e-e'),225,75);place(ci('Probe'),375,75);sel=null;
+if(matchMedia('(pointer:coarse)').matches)$('#hint').textContent='Tap a part to add it, or drag it up onto the grid · drag to move · pinch to zoom · double-tap toggles · green = inputs, orange = outputs';
 size();loop();
 </script></body></html>
